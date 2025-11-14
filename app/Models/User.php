@@ -21,7 +21,15 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+        'role',
+        'address',
+        'phone'
     ];
+
+    public function rentals()
+    {
+        return $this->hasMany(Rental::class);
+    }
 
     /**
      * The attributes that should be hidden for serialization.
