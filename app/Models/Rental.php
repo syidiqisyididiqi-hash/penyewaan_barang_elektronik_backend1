@@ -18,13 +18,11 @@ class Rental extends Model
         'total_price'
     ];
 
-    // Relasi: Rental milik User
     public function user()
     {
         return $this->belongsTo(User::class);
     }
 
-    // Relasi: Rental punya banyak RentalItem
     public function rentalItems()
     {
         return $this->hasMany(RentalItem::class);
