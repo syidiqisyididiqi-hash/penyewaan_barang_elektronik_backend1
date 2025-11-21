@@ -12,22 +12,15 @@ class CategoryController extends Controller
      */
     public function index()
     {
-        $categories = Category::all();
+        $categori = Category::all();
 
         return response()->json([
             'status' => true,
             'message' => 'Category berhasil diamnbil',
-            'data' => $categories
+            'data' => $categori
         ], 200);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
 
     /**
      * Store a newly created resource in storage.
@@ -38,12 +31,12 @@ class CategoryController extends Controller
             'name' => 'required|string|max:255',
         ]);
 
-        $categories = Category::create($validated);
+        $categori = Category::create($validated);
 
         return response()->json([
             'status' => true,
             'message' => 'Category berhasil kamu tambahkan',
-            'data' => $categories
+            'data' => $categori
         ], 201);
     }
 
@@ -52,40 +45,33 @@ class CategoryController extends Controller
      */
     public function show(string $id)
     {
-        $categories = Category::findOrFail($id);
+        $categori = Category::findOrFail($id);
 
         return response()->json([
             'status' => true,
             'message' => 'Detail category berhasil kamu temukan',
-            'data' => $categories
+            'data' => $categori
         ], 200);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
 
     /**
      * Update the specified resource in storage.
      */
     public function update(Request $request, string $id)
     {
-        $categories = Category::findOrFail($id);
+        $categori = Category::findOrFail($id);
 
         $validated = $request->validate([
             'name' => 'sometimes|string|max:255',
         ]);
 
-        $categories->update($validated);
+        $categori->update($validated);
 
         return response()->json([
             'satatus' => true,
             'message' => 'Category berhasil kamu upadate',
-            'data' => $categories
+            'data' => $categori
         ], 200);
     }
 
@@ -94,14 +80,14 @@ class CategoryController extends Controller
      */
     public function destroy(string $id)
     {
-        $categories = Category::findOrFail($id);
+        $categori = Category::findOrFail($id);
 
-        $categories->delete();
+        $categori->delete();
 
         return response()->json([
             'status' => true,
             'message' => 'Category berhasil kamu delete',
-            'data' => $categories
+            'data' => $categori
         ], 200);
 
     }

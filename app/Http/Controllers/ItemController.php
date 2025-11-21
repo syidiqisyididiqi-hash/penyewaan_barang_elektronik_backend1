@@ -22,13 +22,6 @@ class ItemController extends Controller
         ], 200);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
 
     /**
      * Store a newly created resource in storage.
@@ -76,13 +69,6 @@ class ItemController extends Controller
         ], 200);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
 
     /**
      * Update the specified resource in storage.
@@ -106,7 +92,6 @@ class ItemController extends Controller
 
         $item->update($validated);
 
-        // return public URL for photo if exists
         $item->photo = $item->photo ? Storage::url($item->photo) : null;
 
         return response()->json([
