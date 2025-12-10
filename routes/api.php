@@ -14,12 +14,14 @@ Route::get('/', function () {
 
 Route::post('/login', [AuthController::class, 'login']);
 
-// Route::middleware('auth:sanctum')->group(function () {
+Route::post('/register', [UserController::class, 'store']);
 
-    Route::apiResource('users', UserController::class)->middleware('auth:sanctum');
+Route::middleware('auth:sanctum')->group(function () {
+
+    Route::apiResource('users', UserController::class);
     Route::apiResource('categories', CategoryController::class);
     Route::apiResource('items', ItemController::class);
     Route::apiResource('rentals', RentalController::class);
     Route::apiResource('rental_items', RentalItemController::class);
 
-// });
+});
