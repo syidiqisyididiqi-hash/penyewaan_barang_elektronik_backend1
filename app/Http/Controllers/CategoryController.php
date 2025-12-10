@@ -16,7 +16,7 @@ class CategoryController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Category berhasil diamnbil',
+            'message' => 'Category berhasil diambil',
             'data' => $categori
         ], 200);
     }
@@ -69,8 +69,8 @@ class CategoryController extends Controller
         $categori->update($validated);
 
         return response()->json([
-            'satatus' => true,
-            'message' => 'Category berhasil kamu upadate',
+            'status' => true, // ← SUDAH DIBENERIN
+            'message' => 'Category berhasil kamu update',
             'data' => $categori
         ], 200);
     }
@@ -86,9 +86,8 @@ class CategoryController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Category berhasil kamu delete',
+            'message' => 'Category berhasil kamu hapus',
             'data' => $categori
         ], 200);
-
     }
 }

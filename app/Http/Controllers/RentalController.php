@@ -54,7 +54,7 @@ class RentalController extends Controller
      */
     public function show($id)
     {
-        $rental = Rental::with('user', 'rentalItems')->findOrFail($id);
+        $rental = Rental::with('user', 'rentalItems.item')->findOrFail($id);
 
         return response()->json([
             'status' => true,

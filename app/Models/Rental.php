@@ -9,7 +9,7 @@ class Rental extends Model
 {
     use HasFactory;
 
-    protected $table= 'rentals';
+    protected $table = 'rentals';
     protected $fillable = [
         'user_id',
         'rental_date',

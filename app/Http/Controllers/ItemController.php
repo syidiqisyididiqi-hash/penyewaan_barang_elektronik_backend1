@@ -15,13 +15,18 @@ class ItemController extends Controller
     {
         $item = Item::with(['category'])->get();
 
+        // ✅ tambahkan URL public untuk foto jika ada
+        $item->map(function($item){
+        $item->photo = $item->photo ? asset('storage/'.$item->photo) : null; // ✅ ubah path jadi URL public
+        return $item;
+            });
+
         return response()->json([
             'status' => true,
             'message' => 'Item berhasil kamu ambil',
             'data' => $item
         ], 200);
     }
-
 
     /**
      * Store a newly created resource in storage.
@@ -38,12 +43,12 @@ class ItemController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('item_photos', 'public');
+            $validated['photo'] = $request->file('photo')->store('item_photos', 'public'); // ✅ pastikan storage disk 'public'
         }
 
         $item = Item::create($validated);
 
-        $item->photo = $item->photo ? Storage::url($item->photo) : null;
+        $item->photo = $item->photo ? Storage::url($item->photo) : null; // ✅ ubah jadi URL public
 
         return response()->json([
             'status' => true,
@@ -59,7 +64,7 @@ class ItemController extends Controller
     {
         $item = Item::with('category')->findOrFail($id);
 
-        // return public URL for photo if exists
+        // ✅ return public URL for photo if exists
         $item->photo = $item->photo ? Storage::url($item->photo) : null;
 
         return response()->json([
@@ -68,7 +73,6 @@ class ItemController extends Controller
             'data' => $item
         ], 200);
     }
-
 
     /**
      * Update the specified resource in storage.
@@ -87,12 +91,16 @@ class ItemController extends Controller
         ]);
 
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('item_photos', 'public');
+            // ✅ hapus file lama jika ada
+            if ($item->photo) {
+                Storage::disk('public')->delete($item->photo); // ✅
+            }
+            $validated['photo'] = $request->file('photo')->store('item_photos', 'public'); // ✅
         }
 
         $item->update($validated);
 
-        $item->photo = $item->photo ? Storage::url($item->photo) : null;
+        $item->photo = $item->photo ? Storage::url($item->photo) : null; // ✅
 
         return response()->json([
             'status' => true,
@@ -107,6 +115,11 @@ class ItemController extends Controller
     public function destroy($id)
     {
         $item = Item::findOrFail($id);
+
+        // ✅ hapus foto dari storage jika ada
+        if ($item->photo) {
+            Storage::disk('public')->delete($item->photo); // ✅
+        }
 
         $item->delete();
 
