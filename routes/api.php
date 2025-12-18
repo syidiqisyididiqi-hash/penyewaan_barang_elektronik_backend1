@@ -1,27 +1,50 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
+use Illuminate\Http\Request;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\ItemController;
 use App\Http\Controllers\RentalController;
 use App\Http\Controllers\RentalItemController;
-use App\Http\Controllers\UserController;
-use App\Http\Controllers\AuthController;
-use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+/*
+|--------------------------------------------------------------------------
+| API Routes
+|--------------------------------------------------------------------------
+| Semua route di sini otomatis punya prefix /api
+|--------------------------------------------------------------------------
+*/
 
+// ==========================
+// PUBLIC ROUTES (TANPA LOGIN)
+// ==========================
+
+// Auth
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register']);
 
-Route::post('/register', [UserController::class, 'store']);
-
+// ==========================
+// PROTECTED ROUTES (LOGIN)
+// ==========================
 Route::middleware('auth:sanctum')->group(function () {
 
+    // 🔥 PROFILE USER LOGIN (INI YANG KURANG)
+    Route::get('/profile', function (Request $request) {
+        return response()->json([
+            'data' => $request->user()
+        ]);
+    });
+
+    // User management (admin)
     Route::apiResource('users', UserController::class);
+
+    // Master data
     Route::apiResource('categories', CategoryController::class);
     Route::apiResource('items', ItemController::class);
+
+    // Transaction
     Route::apiResource('rentals', RentalController::class);
     Route::apiResource('rental_items', RentalItemController::class);
-
 });
