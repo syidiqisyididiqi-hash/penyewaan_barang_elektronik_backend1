@@ -8,32 +8,65 @@ use Illuminate\Http\Request;
 class UserController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * =========================
+     * LIST USERS
+     * SEARCH + FILTER + PAGINATION
+     * =========================
      */
-    public function index()
+    public function index(Request $request)
     {
-        $user = User::all();
+        $perPage = $request->integer('per_page', 10);
+        $search  = trim($request->get('search', ''));
+        $role    = $request->get('role');
 
-        return response()->json([
-            'status' => true,
-            'message' => 'User berhasil kamu ambil',
-            'data' => $user
-        ], 200);
+        $query = User::query();
+
+        // 🎭 FILTER ROLE
+        if (!empty($role)) {
+            $query->where('role', $role);
+        }
+
+        // 🔍 SEARCH NAME / EMAIL + PRIORITAS
+        if (!empty($search)) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('email', 'like', "%{$search}%");
+            });
+
+            // ⭐ Prioritas hasil pencarian
+            $query->orderByRaw("
+                CASE
+                    WHEN email LIKE ? THEN 1
+                    WHEN name LIKE ? THEN 2
+                    ELSE 3
+                END
+            ", ["%{$search}%", "%{$search}%"]);
+        } else {
+            // ⏱ Default sorting
+            $query->orderBy('created_at', 'desc');
+        }
+
+        // 📄 PAGINATION (INI KUNCI)
+        $users = $query->paginate($perPage);
+
+        // ✅ RETURN PAGINATION ASLI LARAVEL
+        return response()->json($users);
     }
 
-    
     /**
-     * Store a newly created resource in storage.
+     * =========================
+     * STORE USER
+     * =========================
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'name'     => 'required|string|max:255',
+            'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:6',
-            'role' => 'required|string',
-            'address' => 'required|string',
-            'phone' => 'required|string'
+            'role'     => 'required|in:admin,pelanggan',
+            'address'  => 'nullable|string',
+            'phone'    => 'nullable|string',
         ]);
 
         $validated['password'] = bcrypt($validated['password']);
@@ -41,14 +74,16 @@ class UserController extends Controller
         $user = User::create($validated);
 
         return response()->json([
-            'status' => true,
-            'message' => 'User berhasil kamu tambahkan',
-            'data' => $user
+            'status'  => true,
+            'message' => 'User berhasil ditambahkan',
+            'data'    => $user,
         ], 201);
     }
 
     /**
-     * Display the specified resource.
+     * =========================
+     * SHOW USER
+     * =========================
      */
     public function show($id)
     {
@@ -56,28 +91,29 @@ class UserController extends Controller
 
         return response()->json([
             'status' => true,
-            'message' => 'Detail user berhasil diambil',
-            'data' => $user
-        ], 200);
+            'data'   => $user,
+        ]);
     }
 
     /**
-     * Update the specified resource in storage.
+     * =========================
+     * UPDATE USER
+     * =========================
      */
     public function update(Request $request, $id)
     {
         $user = User::findOrFail($id);
 
         $validated = $request->validate([
-            'name' => 'sometimes|string|max:255',
-            'email' => 'sometimes|email|unique:users,email,' . $id,
+            'name'     => 'sometimes|string|max:255',
+            'email'    => 'sometimes|email|unique:users,email,' . $id,
             'password' => 'nullable|string|min:6',
-            'role' => 'sometimes|string',
-            'address' => 'sometimes|string',
-            'phone' => 'sometimes|string'
+            'role'     => 'sometimes|in:admin,pelanggan',
+            'address'  => 'nullable|string',
+            'phone'    => 'nullable|string',
         ]);
 
-        if ($request->filled('password')) {
+        if (!empty($validated['password'])) {
             $validated['password'] = bcrypt($validated['password']);
         } else {
             unset($validated['password']);
@@ -86,25 +122,24 @@ class UserController extends Controller
         $user->update($validated);
 
         return response()->json([
-            'status' => true,
-            'message' => 'User berhasil kamu update',
-            'data' => $user
-        ], 200);
+            'status'  => true,
+            'message' => 'User berhasil diupdate',
+            'data'    => $user,
+        ]);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * =========================
+     * DELETE USER
+     * =========================
      */
     public function destroy($id)
     {
-        $user = User::findOrFail($id);
-
-        $user->delete();
+        User::findOrFail($id)->delete();
 
         return response()->json([
-            'status' => true,
-            'message' => 'User berhasil kamu delete',
-            'data' => $user
-        ], 200);
+            'status'  => true,
+            'message' => 'User berhasil dihapus',
+        ]);
     }
 }
