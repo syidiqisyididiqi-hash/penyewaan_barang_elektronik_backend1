@@ -8,99 +8,120 @@ use Illuminate\Http\Request;
 class RentalController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * =========================
+     * LIST RENTALS
+     * SEARCH + FILTER + PAGINATION
+     * =========================
      */
-    public function index()
+    public function index(Request $request)
     {
-        $rental = Rental::with(['user', 'rentalItems.item'])->get();
+        $perPage = $request->integer('per_page', 10);
+        $search  = $request->query('search');
+        $status  = $request->query('status');
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil diambil',
-            'data' => $rental
-        ], 200);
+        $query = Rental::with(['user', 'rentalItems.item']);
+
+        // 🔍 SEARCH BY USER NAME
+        if ($search) {
+            $query->whereHas('user', function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%");
+            });
+        }
+
+        // 🔽 FILTER STATUS
+        if ($status) {
+            $query->where('payment_status', $status);
+        }
+
+        // 📄 PAGINATION
+        $rentals = $query
+            ->orderBy('created_at', 'desc')
+            ->paginate($perPage);
+
+        return response()->json($rentals, 200);
     }
 
-
     /**
-     * Store a newly created resource in storage.
+     * =========================
+     * STORE RENTAL
+     * =========================
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id' => 'required|exists:users,id',
-            'rental_date' => 'required|date',
-            'rental_days' => 'required|integer|min:1',
+            'user_id'        => 'required|exists:users,id',
+            'rental_date'    => 'required|date',
+            'rental_days'    => 'required|integer|min:1',
             'payment_status' => 'required|string',
-            'total_price' => 'nullable|numeric'
+            'total_price'    => 'nullable|numeric'
         ]);
 
-        if (!isset($validated['total_price'])) {
-            $validated['total_price'] = 0;
-        }
+        $validated['total_price'] = $validated['total_price'] ?? 0;
 
         $rental = Rental::create($validated);
 
         return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil kamu tambahkan',
-            'data' => $rental
+            'status'  => true,
+            'message' => 'Rental berhasil ditambahkan',
+            'data'    => $rental
         ], 201);
-
     }
 
     /**
-     * Display the specified resource.
+     * =========================
+     * SHOW DETAIL RENTAL
+     * =========================
      */
     public function show($id)
     {
-        $rental = Rental::with('user', 'rentalItems.item')->findOrFail($id);
+        $rental = Rental::with(['user', 'rentalItems.item'])->findOrFail($id);
 
         return response()->json([
-            'status' => true,
-            'message' => 'Detail rental berhasil kamu temukan',
-            'data' => $rental
+            'status'  => true,
+            'message' => 'Detail rental berhasil diambil',
+            'data'    => $rental
         ], 200);
-
     }
 
     /**
-     * Update the specified resource in storage.
+     * =========================
+     * UPDATE RENTAL
+     * =========================
      */
     public function update(Request $request, $id)
     {
         $rental = Rental::findOrFail($id);
 
         $validated = $request->validate([
-            'user_id' => 'sometimes|exists:users,id',
-            'rental_date' => 'sometimes|date',
-            'rental_days' => 'sometimes|integer|min:1',
+            'user_id'        => 'sometimes|exists:users,id',
+            'rental_date'    => 'sometimes|date',
+            'rental_days'    => 'sometimes|integer|min:1',
             'payment_status' => 'sometimes|string',
-            'total_price' => 'sometimes|numeric'
+            'total_price'    => 'sometimes|numeric'
         ]);
 
         $rental->update($validated);
 
         return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil kamu update',
-            'data' => $rental
+            'status'  => true,
+            'message' => 'Rental berhasil diupdate',
+            'data'    => $rental
         ], 200);
     }
 
     /**
-     * Remove the specified resource from storage.
+     * =========================
+     * DELETE RENTAL
+     * =========================
      */
     public function destroy($id)
     {
         $rental = Rental::findOrFail($id);
-
         $rental->delete();
 
         return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil kamu delete',
-            'data' => $rental
+            'status'  => true,
+            'message' => 'Rental berhasil dihapus'
         ], 200);
     }
 }
