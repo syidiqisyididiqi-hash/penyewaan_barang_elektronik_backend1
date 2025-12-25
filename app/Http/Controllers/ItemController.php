@@ -9,27 +9,42 @@ use Illuminate\Support\Facades\Storage;
 class ItemController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * =========================
+     * LIST ITEMS
+     * SEARCH + PAGINATION
+     * =========================
      */
-    public function index()
+    public function index(Request $request)
     {
-        $item = Item::with(['category'])->get();
+        $perPage = $request->integer('per_page', 10);
+        $search = $request->search;
 
-        // ✅ tambahkan URL public untuk foto jika ada
-        $item->map(function($item){
-        $item->photo = $item->photo ? asset('storage/'.$item->photo) : null; // ✅ ubah path jadi URL public
-        return $item;
-            });
+        $query = Item::with('category');
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Item berhasil kamu ambil',
-            'data' => $item
-        ], 200);
+        // 🔍 SEARCH BY NAME
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        // 📄 PAGINATION
+        $items = $query->latest()->paginate($perPage);
+
+        // 🔗 UBAH PHOTO JADI PUBLIC URL
+        $items->getCollection()->transform(function ($item) {
+            $item->photo = $item->photo
+                ? asset('storage/' . $item->photo)
+                : null;
+            return $item;
+        });
+
+        // ⚠️ JANGAN WRAP RESPONSE
+        return response()->json($items, 200);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * =========================
+     * STORE ITEM
+     * =========================
      */
     public function store(Request $request)
     {
@@ -37,18 +52,19 @@ class ItemController extends Controller
             'category_id' => 'required|exists:categories,id',
             'name' => 'required|string|max:255',
             'description' => 'nullable|string',
-            'rental_price' => 'required|integer',
-            'stock' => 'required|integer',
+            'rental_price' => 'required|integer|min:0',
+            'stock' => 'required|integer|min:0',
             'photo' => 'nullable|image|mimes:jpg,png,jpeg|max:2048'
         ]);
 
         if ($request->hasFile('photo')) {
-            $validated['photo'] = $request->file('photo')->store('item_photos', 'public'); // ✅ pastikan storage disk 'public'
+            $validated['photo'] = $request
+                ->file('photo')
+                ->store('item_photos', 'public');
         }
 
         $item = Item::create($validated);
-
-        $item->photo = $item->photo ? Storage::url($item->photo) : null; // ✅ ubah jadi URL public
+        $item->photo = $item->photo ? asset('storage/' . $item->photo) : null;
 
         return response()->json([
             'status' => true,
@@ -58,24 +74,25 @@ class ItemController extends Controller
     }
 
     /**
-     * Display the specified resource.
+     * =========================
+     * SHOW ITEM
+     * =========================
      */
     public function show($id)
     {
         $item = Item::with('category')->findOrFail($id);
-
-        // ✅ return public URL for photo if exists
-        $item->photo = $item->photo ? Storage::url($item->photo) : null;
+        $item->photo = $item->photo ? asset('storage/' . $item->photo) : null;
 
         return response()->json([
             'status' => true,
-            'message' => 'Detail Item berhasil diambil',
             'data' => $item
         ], 200);
     }
 
     /**
-     * Update the specified resource in storage.
+     * =========================
+     * UPDATE ITEM
+     * =========================
      */
     public function update(Request $request, $id)
     {
@@ -85,22 +102,23 @@ class ItemController extends Controller
             'category_id' => 'sometimes|exists:categories,id',
             'name' => 'sometimes|string|max:255',
             'description' => 'nullable|string',
-            'rental_price' => 'sometimes|integer',
-            'stock' => 'sometimes|integer',
+            'rental_price' => 'sometimes|integer|min:0',
+            'stock' => 'sometimes|integer|min:0',
             'photo' => 'nullable|image|mimes:jpg,png,jpeg|max:2048'
         ]);
 
         if ($request->hasFile('photo')) {
-            // ✅ hapus file lama jika ada
             if ($item->photo) {
-                Storage::disk('public')->delete($item->photo); // ✅
+                Storage::disk('public')->delete($item->photo);
             }
-            $validated['photo'] = $request->file('photo')->store('item_photos', 'public'); // ✅
+
+            $validated['photo'] = $request
+                ->file('photo')
+                ->store('item_photos', 'public');
         }
 
         $item->update($validated);
-
-        $item->photo = $item->photo ? Storage::url($item->photo) : null; // ✅
+        $item->photo = $item->photo ? asset('storage/' . $item->photo) : null;
 
         return response()->json([
             'status' => true,
@@ -110,23 +128,23 @@ class ItemController extends Controller
     }
 
     /**
-     * Remove the specified resource from storage.
+     * =========================
+     * DELETE ITEM
+     * =========================
      */
     public function destroy($id)
     {
         $item = Item::findOrFail($id);
 
-        // ✅ hapus foto dari storage jika ada
         if ($item->photo) {
-            Storage::disk('public')->delete($item->photo); // ✅
+            Storage::disk('public')->delete($item->photo);
         }
 
         $item->delete();
 
         return response()->json([
             'status' => true,
-            'message' => 'Item berhasil didelete',
-            'data' => $item
+            'message' => 'Item berhasil dihapus'
         ], 200);
     }
 }
