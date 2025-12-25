@@ -8,86 +8,110 @@ use Illuminate\Http\Request;
 class CategoryController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * =========================
+     * LIST CATEGORY
+     * SEARCH + PAGINATION
+     * =========================
      */
-    public function index()
+    public function index(Request $request)
     {
-        $categori = Category::all();
+        $perPage = $request->integer('per_page', 10);
+        $search  = $request->get('search');
+
+        $query = Category::query();
+
+        // 🔍 SEARCH
+        if ($search) {
+            $query->where('name', 'like', "%{$search}%");
+        }
+
+        // 📄 PAGINATION
+        $categories = $query
+            ->orderBy('id', 'desc')
+            ->paginate($perPage);
 
         return response()->json([
             'status' => true,
-            'message' => 'Category berhasil diambil',
-            'data' => $categori
-        ], 200);
+            'message' => 'Data category berhasil diambil',
+            'data' => $categories->items(),
+            'current_page' => $categories->currentPage(),
+            'last_page' => $categories->lastPage(),
+            'per_page' => $categories->perPage(),
+            'total' => $categories->total(),
+        ]);
     }
 
-
     /**
-     * Store a newly created resource in storage.
+     * =========================
+     * CREATE CATEGORY
+     * =========================
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'name' => 'required|string|max:255',
+            'name' => 'required|string|max:255|unique:categories,name',
         ]);
 
-        $categori = Category::create($validated);
+        $category = Category::create($validated);
 
         return response()->json([
             'status' => true,
-            'message' => 'Category berhasil kamu tambahkan',
-            'data' => $categori
+            'message' => 'Category berhasil ditambahkan',
+            'data' => $category
         ], 201);
     }
 
     /**
-     * Display the specified resource.
+     * =========================
+     * SHOW CATEGORY
+     * =========================
      */
     public function show(string $id)
     {
-        $categori = Category::findOrFail($id);
+        $category = Category::findOrFail($id);
 
         return response()->json([
             'status' => true,
-            'message' => 'Detail category berhasil kamu temukan',
-            'data' => $categori
-        ], 200);
+            'message' => 'Detail category berhasil diambil',
+            'data' => $category
+        ]);
     }
 
-
     /**
-     * Update the specified resource in storage.
+     * =========================
+     * UPDATE CATEGORY
+     * =========================
      */
     public function update(Request $request, string $id)
     {
-        $categori = Category::findOrFail($id);
+        $category = Category::findOrFail($id);
 
         $validated = $request->validate([
-            'name' => 'sometimes|string|max:255',
+            'name' => 'sometimes|string|max:255|unique:categories,name,' . $id,
         ]);
 
-        $categori->update($validated);
-
-        return response()->json([
-            'status' => true, // ← SUDAH DIBENERIN
-            'message' => 'Category berhasil kamu update',
-            'data' => $categori
-        ], 200);
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        $categori = Category::findOrFail($id);
-
-        $categori->delete();
+        $category->update($validated);
 
         return response()->json([
             'status' => true,
-            'message' => 'Category berhasil kamu hapus',
-            'data' => $categori
-        ], 200);
+            'message' => 'Category berhasil diupdate',
+            'data' => $category
+        ]);
+    }
+
+    /**
+     * =========================
+     * DELETE CATEGORY
+     * =========================
+     */
+    public function destroy(string $id)
+    {
+        $category = Category::findOrFail($id);
+        $category->delete();
+
+        return response()->json([
+            'status' => true,
+            'message' => 'Category berhasil dihapus',
+        ]);
     }
 }
