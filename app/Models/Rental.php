@@ -18,6 +18,9 @@ class Rental extends Model
         'total_price'
     ];
 
+    // Append a human-readable label for frontend display
+    protected $appends = ['payment_status_label'];
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -26,5 +29,18 @@ class Rental extends Model
     public function rentalItems()
     {
         return $this->hasMany(RentalItem::class);
+    }
+
+    public function getPaymentStatusLabelAttribute()
+    {
+        $map = [
+            'pending' => 'Belum dibayar',
+            'paid' => 'Sudah dibayar',
+            'failed' => 'Pembayaran gagal',
+            'refunded' => 'Dana dikembalikan',
+            'cancelled' => 'Pembayaran dibatalkan',
+        ];
+
+        return $map[$this->payment_status] ?? $this->payment_status;
     }
 }

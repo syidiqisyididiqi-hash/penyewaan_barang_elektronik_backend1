@@ -19,6 +19,15 @@ class RentalController extends Controller
         $search = $request->query('search');
         $status = $request->query('status');
 
+        // Validate status filter if provided
+        $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
+        if ($status && !in_array($status, $allowedStatuses)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Invalid payment status filter'
+            ], 400);
+        }
+
         $query = Rental::with(['user', 'rentalItems.item']);
 
         // 🔍 SEARCH BY USER NAME
@@ -52,7 +61,7 @@ class RentalController extends Controller
             'user_id' => 'required|exists:users,id',
             'rental_date' => 'required|date',
             'rental_days' => 'required|integer|min:1',
-            'payment_status' => 'required|string',
+            'payment_status' => 'required|string|in:pending,paid,failed,refunded,cancelled',
             'total_price' => 'nullable|numeric'
         ]);
 
@@ -96,7 +105,7 @@ class RentalController extends Controller
             'user_id' => 'sometimes|exists:users,id',
             'rental_date' => 'sometimes|date',
             'rental_days' => 'sometimes|integer|min:1',
-            'payment_status' => 'sometimes|string',
+            'payment_status' => 'sometimes|string|in:pending,paid,failed,refunded,cancelled',
             'total_price' => 'sometimes|numeric'
         ]);
 
@@ -130,11 +139,20 @@ class RentalController extends Controller
         $perPage = $request->integer('per_page', 10);
         $status = $request->query('rental_status');
 
+        // Validate status filter if provided
+        $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
+        if ($status && !in_array($status, $allowedStatuses)) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Invalid payment status filter'
+            ], 400);
+        }
+
         $query = Rental::with(['rentalItems.item'])
             ->where('user_id', $request->user()->id);
 
         if ($status) {
-            $query->where('rental_status', $status);
+            $query->where('payment_status', $status);
         }
 
         return response()->json(
