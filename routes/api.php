@@ -37,6 +37,8 @@ Route::middleware('auth:sanctum')->group(function () {
         ]);
     });
 
+    Route::get('/riwayat', [RentalController::class, 'riwayat']);
+
     // User management (admin)
     Route::apiResource('users', UserController::class);
 

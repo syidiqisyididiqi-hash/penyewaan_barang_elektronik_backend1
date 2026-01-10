@@ -16,8 +16,8 @@ class RentalController extends Controller
     public function index(Request $request)
     {
         $perPage = $request->integer('per_page', 10);
-        $search  = $request->query('search');
-        $status  = $request->query('status');
+        $search = $request->query('search');
+        $status = $request->query('status');
 
         $query = Rental::with(['user', 'rentalItems.item']);
 
@@ -49,11 +49,11 @@ class RentalController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'user_id'        => 'required|exists:users,id',
-            'rental_date'    => 'required|date',
-            'rental_days'    => 'required|integer|min:1',
+            'user_id' => 'required|exists:users,id',
+            'rental_date' => 'required|date',
+            'rental_days' => 'required|integer|min:1',
             'payment_status' => 'required|string',
-            'total_price'    => 'nullable|numeric'
+            'total_price' => 'nullable|numeric'
         ]);
 
         $validated['total_price'] = $validated['total_price'] ?? 0;
@@ -61,9 +61,9 @@ class RentalController extends Controller
         $rental = Rental::create($validated);
 
         return response()->json([
-            'status'  => true,
+            'status' => true,
             'message' => 'Rental berhasil ditambahkan',
-            'data'    => $rental
+            'data' => $rental
         ], 201);
     }
 
@@ -77,9 +77,9 @@ class RentalController extends Controller
         $rental = Rental::with(['user', 'rentalItems.item'])->findOrFail($id);
 
         return response()->json([
-            'status'  => true,
+            'status' => true,
             'message' => 'Detail rental berhasil diambil',
-            'data'    => $rental
+            'data' => $rental
         ], 200);
     }
 
@@ -93,19 +93,19 @@ class RentalController extends Controller
         $rental = Rental::findOrFail($id);
 
         $validated = $request->validate([
-            'user_id'        => 'sometimes|exists:users,id',
-            'rental_date'    => 'sometimes|date',
-            'rental_days'    => 'sometimes|integer|min:1',
+            'user_id' => 'sometimes|exists:users,id',
+            'rental_date' => 'sometimes|date',
+            'rental_days' => 'sometimes|integer|min:1',
             'payment_status' => 'sometimes|string',
-            'total_price'    => 'sometimes|numeric'
+            'total_price' => 'sometimes|numeric'
         ]);
 
         $rental->update($validated);
 
         return response()->json([
-            'status'  => true,
+            'status' => true,
             'message' => 'Rental berhasil diupdate',
-            'data'    => $rental
+            'data' => $rental
         ], 200);
     }
 
@@ -120,8 +120,27 @@ class RentalController extends Controller
         $rental->delete();
 
         return response()->json([
-            'status'  => true,
+            'status' => true,
             'message' => 'Rental berhasil dihapus'
         ], 200);
     }
+
+    public function riwayat(Request $request)
+    {
+        $perPage = $request->integer('per_page', 10);
+        $status = $request->query('rental_status');
+
+        $query = Rental::with(['rentalItems.item'])
+            ->where('user_id', $request->user()->id);
+
+        if ($status) {
+            $query->where('rental_status', $status);
+        }
+
+        return response()->json(
+            $query->orderBy('created_at', 'desc')->paginate($perPage),
+            200
+        );
+    }
+
 }
