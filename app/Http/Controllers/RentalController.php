@@ -3,14 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\Rental;
+use App\Models\RentalItem;
+use App\Models\Item;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class RentalController extends Controller
 {
     /**
      * =========================
      * LIST RENTALS
-     * SEARCH + FILTER + PAGINATION
      * =========================
      */
     public function index(Request $request)
@@ -19,7 +21,6 @@ class RentalController extends Controller
         $search = $request->query('search');
         $status = $request->query('status');
 
-        // Validate status filter if provided
         $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
         if ($status && !in_array($status, $allowedStatuses)) {
             return response()->json([
@@ -30,29 +31,25 @@ class RentalController extends Controller
 
         $query = Rental::with(['user', 'rentalItems.item']);
 
-        // 🔍 SEARCH BY USER NAME
         if ($search) {
             $query->whereHas('user', function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%");
             });
         }
 
-        // 🔽 FILTER STATUS
         if ($status) {
             $query->where('payment_status', $status);
         }
 
-        // 📄 PAGINATION
-        $rentals = $query
-            ->orderBy('created_at', 'desc')
-            ->paginate($perPage);
-
-        return response()->json($rentals, 200);
+        return response()->json(
+            $query->orderBy('created_at', 'desc')->paginate($perPage),
+            200
+        );
     }
 
     /**
      * =========================
-     * STORE RENTAL
+     * STORE RENTAL (FIX)
      * =========================
      */
     public function store(Request $request)
@@ -61,19 +58,56 @@ class RentalController extends Controller
             'user_id' => 'required|exists:users,id',
             'rental_date' => 'required|date',
             'rental_days' => 'required|integer|min:1',
-            'payment_status' => 'required|string|in:pending,paid,failed,refunded,cancelled',
-            'total_price' => 'nullable|numeric'
+            'payment_status' => 'required|in:pending,paid,failed,refunded,cancelled',
+
+            // ITEMS
+            'items' => 'required|array|min:1',
+            'items.*.item_id' => 'required|exists:items,id',
+            'items.*.quantity' => 'required|integer|min:1',
         ]);
 
-        $validated['total_price'] = $validated['total_price'] ?? 0;
+        return DB::transaction(function () use ($validated) {
 
-        $rental = Rental::create($validated);
+            // 1️⃣ Buat rental (total_price sementara = 0)
+            $rental = Rental::create([
+                'user_id' => $validated['user_id'],
+                'rental_date' => $validated['rental_date'],
+                'rental_days' => $validated['rental_days'],
+                'payment_status' => $validated['payment_status'],
+                'total_price' => 0,
+            ]);
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil ditambahkan',
-            'data' => $rental
-        ], 201);
+            $totalPrice = 0;
+
+            // 2️⃣ Loop items → hitung harga BENAR
+            foreach ($validated['items'] as $it) {
+
+                $item = Item::findOrFail($it['item_id']);
+                $qty = (int) $it['quantity'];
+
+                // 🔥 RUMUS FINAL (PER HARI)
+                $subtotal = $item->rental_price * $qty * $validated['rental_days'];
+
+                RentalItem::create([
+                    'rental_id' => $rental->id,
+                    'item_id' => $item->id,
+                    'quantity' => $qty,
+                ]);
+
+                $totalPrice += $subtotal;
+            }
+
+            // 3️⃣ Update total_price FINAL
+            $rental->update([
+                'total_price' => $totalPrice
+            ]);
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Rental berhasil ditambahkan',
+                'data' => $rental->load(['user', 'rentalItems.item'])
+            ], 201);
+        });
     }
 
     /**
@@ -102,11 +136,9 @@ class RentalController extends Controller
         $rental = Rental::findOrFail($id);
 
         $validated = $request->validate([
-            'user_id' => 'sometimes|exists:users,id',
             'rental_date' => 'sometimes|date',
             'rental_days' => 'sometimes|integer|min:1',
-            'payment_status' => 'sometimes|string|in:pending,paid,failed,refunded,cancelled',
-            'total_price' => 'sometimes|numeric'
+            'payment_status' => 'sometimes|in:pending,paid,failed,refunded,cancelled',
         ]);
 
         $rental->update($validated);
@@ -134,12 +166,16 @@ class RentalController extends Controller
         ], 200);
     }
 
+    /**
+     * =========================
+     * RIWAYAT RENTAL USER
+     * =========================
+     */
     public function riwayat(Request $request)
     {
         $perPage = $request->integer('per_page', 10);
-        $status = $request->query('rental_status');
+        $status = $request->query('status');
 
-        // Validate status filter if provided
         $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
         if ($status && !in_array($status, $allowedStatuses)) {
             return response()->json([
@@ -160,5 +196,4 @@ class RentalController extends Controller
             200
         );
     }
-
 }
