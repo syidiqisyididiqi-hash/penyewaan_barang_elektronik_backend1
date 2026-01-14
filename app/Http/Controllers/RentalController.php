@@ -21,7 +21,7 @@ class RentalController extends Controller
         $search = $request->query('search');
         $status = $request->query('status');
 
-        $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
+        $allowedStatuses = ['unpaid', 'paid', 'cancelled'];
         if ($status && !in_array($status, $allowedStatuses)) {
             return response()->json([
                 'status' => false,
@@ -49,7 +49,7 @@ class RentalController extends Controller
 
     /**
      * =========================
-     * STORE RENTAL (FIX)
+     * STORE RENTAL
      * =========================
      */
     public function store(Request $request)
@@ -58,9 +58,7 @@ class RentalController extends Controller
             'user_id' => 'required|exists:users,id',
             'rental_date' => 'required|date',
             'rental_days' => 'required|integer|min:1',
-            'payment_status' => 'required|in:pending,paid,failed,refunded,cancelled',
 
-            // ITEMS
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|exists:items,id',
             'items.*.quantity' => 'required|integer|min:1',
@@ -68,24 +66,32 @@ class RentalController extends Controller
 
         return DB::transaction(function () use ($validated) {
 
-            // 1️⃣ Buat rental (total_price sementara = 0)
+            // 1️⃣ Buat rental
             $rental = Rental::create([
                 'user_id' => $validated['user_id'],
                 'rental_date' => $validated['rental_date'],
                 'rental_days' => $validated['rental_days'],
-                'payment_status' => $validated['payment_status'],
+                'status_barang' => 'rented',
+                'payment_status' => 'unpaid',
                 'total_price' => 0,
             ]);
 
             $totalPrice = 0;
 
-            // 2️⃣ Loop items → hitung harga BENAR
+            // 2️⃣ Loop item → cek & kurangi stok
             foreach ($validated['items'] as $it) {
 
-                $item = Item::findOrFail($it['item_id']);
+                $item = Item::lockForUpdate()->findOrFail($it['item_id']);
                 $qty = (int) $it['quantity'];
 
-                // 🔥 RUMUS FINAL (PER HARI)
+                if ($item->stock < $qty) {
+                    abort(400, "Stok {$item->name} tidak mencukupi");
+                }
+
+                // Kurangi stok
+                $item->decrement('stock', $qty);
+
+                // Hitung subtotal
                 $subtotal = $item->rental_price * $qty * $validated['rental_days'];
 
                 RentalItem::create([
@@ -97,7 +103,7 @@ class RentalController extends Controller
                 $totalPrice += $subtotal;
             }
 
-            // 3️⃣ Update total_price FINAL
+            // 3️⃣ Update total harga
             $rental->update([
                 'total_price' => $totalPrice
             ]);
@@ -133,21 +139,46 @@ class RentalController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $rental = Rental::findOrFail($id);
+        return DB::transaction(function () use ($request, $id) {
 
-        $validated = $request->validate([
-            'rental_date' => 'sometimes|date',
-            'rental_days' => 'sometimes|integer|min:1',
-            'payment_status' => 'sometimes|in:pending,paid,failed,refunded,cancelled',
-        ]);
+            $rental = Rental::with('rentalItems')->findOrFail($id);
 
-        $rental->update($validated);
+            // Simpan status lama
+            $oldPaymentStatus = $rental->payment_status;
+            $oldStatusBarang = $rental->status_barang;
 
-        return response()->json([
-            'status' => true,
-            'message' => 'Rental berhasil diupdate',
-            'data' => $rental
-        ], 200);
+            $validated = $request->validate([
+                'rental_date' => 'sometimes|date',
+                'rental_days' => 'sometimes|integer|min:1',
+                'payment_status' => 'sometimes|in:unpaid,paid,cancelled',
+                'status_barang' => 'sometimes|in:rented,returned',
+            ]);
+
+            // Update rental
+            $rental->update($validated);
+
+            // Cek apakah perlu kembalikan stok
+            $isCancelled = isset($validated['payment_status'])
+                && $oldPaymentStatus !== 'cancelled'
+                && $validated['payment_status'] === 'cancelled';
+
+            $isReturned = isset($validated['status_barang'])
+                && $oldStatusBarang !== 'returned'
+                && $validated['status_barang'] === 'returned';
+
+            if ($isCancelled || $isReturned) {
+                foreach ($rental->rentalItems as $rentalItem) {
+                    Item::where('id', $rentalItem->item_id)
+                        ->increment('stock', $rentalItem->quantity);
+                }
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Rental berhasil diupdate',
+                'data' => $rental->load(['user', 'rentalItems.item'])
+            ], 200);
+        });
     }
 
     /**
@@ -176,7 +207,7 @@ class RentalController extends Controller
         $perPage = $request->integer('per_page', 10);
         $status = $request->query('status');
 
-        $allowedStatuses = ['pending', 'paid', 'failed', 'refunded', 'cancelled'];
+        $allowedStatuses = ['unpaid', 'paid', 'cancelled'];
         if ($status && !in_array($status, $allowedStatuses)) {
             return response()->json([
                 'status' => false,
