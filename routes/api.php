@@ -25,12 +25,16 @@ use App\Http\Controllers\RentalItemController;
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/register', [AuthController::class, 'register']);
 
+// 🔥 GOOGLE LOGIN (TAMBAHAN WAJIB)
+Route::post('/google-login', [AuthController::class, 'googleLogin']);
+
+
 // ==========================
 // PROTECTED ROUTES (LOGIN)
 // ==========================
 Route::middleware('auth:sanctum')->group(function () {
 
-    // 🔥 PROFILE USER LOGIN (INI YANG KURANG)
+    // Profile user login
     Route::get('/profile', function (Request $request) {
         return response()->json([
             'data' => $request->user()
