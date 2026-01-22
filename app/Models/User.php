@@ -18,7 +18,9 @@ class User extends Authenticatable
         'password',
         'role',
         'address',
-        'phone'
+        'phone',
+        'google_id',
+        'email_verified_at'
     ];
 
     public function rentals()

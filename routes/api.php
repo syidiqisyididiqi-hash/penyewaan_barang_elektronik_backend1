@@ -28,6 +28,9 @@ Route::post('/register', [AuthController::class, 'register']);
 // 🔥 GOOGLE LOGIN (TAMBAHAN WAJIB)
 Route::post('/google-login', [AuthController::class, 'googleLogin']);
 
+// Public items (index + show) - accessible without authentication
+Route::get('/items', [ItemController::class, 'index']);
+Route::get('/items/{id}', [ItemController::class, 'show']);
 
 // ==========================
 // PROTECTED ROUTES (LOGIN)
@@ -48,7 +51,11 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Master data
     Route::apiResource('categories', CategoryController::class);
-    Route::apiResource('items', ItemController::class);
+
+    // Items: index/show are public (defined above). Protect only create/update/delete here.
+    Route::post('/items', [ItemController::class, 'store']);
+    Route::match(['put', 'patch'], '/items/{id}', [ItemController::class, 'update']);
+    Route::delete('/items/{id}', [ItemController::class, 'destroy']);
 
     // Transaction
     Route::apiResource('rentals', RentalController::class);
